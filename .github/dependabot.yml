@@ -5,6 +5,12 @@ updates:
     schedule: { interval: weekly }
     groups:
       all: { patterns: ["*"] }
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet; vitest 5 waits for the ecosystem.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
