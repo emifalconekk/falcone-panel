@@ -1,2 +1,10 @@
+export { bestRunWindow, type HourForecast } from './best-hour';
+export { calorieGoal, shouldSuggestWalk, type CaloriePhase } from './calories';
 export { formatDuration, parseDuration } from './duration';
+export { loadSeries, type DailyLoad, type LoadPoint } from './load';
+export { longRunCapKm, type RunDistance } from './long-run';
+export { sleepSchedule, type SleepSchedule } from './sleep-plan';
+export { gymStreak, runningWeekDone, wakeStreak, type PlannedRun } from './streaks';
+export { kmhFromPace, paceAtHeartRate, trainingPaces, zoneOf, type EasyRun, type TrainingPaces } from './training';
 export { RACE_DISTANCES_M, raceTimeForVdot, vdotFromRace } from './vdot';
+export { calibrationFactor, effectiveVdot, vdotShape, type RunForVdot, type VdotSample } from './vdot-shape';
