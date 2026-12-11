@@ -7,3 +7,6 @@ dist/
 coverage/
 test-results/
 playwright-report/
+
+# Personal data (plan, profile, goals): loaded into D1, never committed.
+personal/

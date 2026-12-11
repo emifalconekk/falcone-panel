@@ -1,0 +1,72 @@
+// Row shapes as stored in D1 (snake_case columns).
+export type DayRow = {
+  date: string;
+  sleep_score: number | null;
+  sleep_seconds: number | null;
+  deep_seconds: number | null;
+  light_seconds: number | null;
+  rem_seconds: number | null;
+  awake_seconds: number | null;
+  sleep_start: string | null;
+  sleep_end: string | null;
+  hrv_last_night: number | null;
+  hrv_weekly: number | null;
+  hrv_status: string | null;
+  hrv_balanced_low: number | null;
+  hrv_balanced_high: number | null;
+  resting_hr: number | null;
+  body_battery_high: number | null;
+  body_battery_low: number | null;
+  body_battery_charged: number | null;
+  calories_total: number | null;
+  calories_active: number | null;
+  steps: number | null;
+  training_status: string | null;
+  synced_at: string;
+};
+
+export type ActivityRow = {
+  id: string;
+  date: string;
+  start_local: string;
+  sport: 'run' | 'walk' | 'strength' | 'other';
+  surface: 'street' | 'treadmill' | null;
+  name: string;
+  distance_m: number | null;
+  duration_s: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  calories: number | null;
+  elevation_gain: number | null;
+  training_load: number | null;
+  aerobic_te: number | null;
+  feel: number | null;
+  rpe: number | null;
+  temp_c: number | null;
+  effective_vdot: number | null;
+  analyzed_at: string | null;
+};
+
+export type GymRow = { id: string; date: string; name: string; sets: number; exercises: string };
+
+export type PlanRow = {
+  id: string;
+  date: string;
+  kind: 'quality' | 'long' | 'easy' | 'test';
+  title: string;
+  detail: string;
+  status: 'planned' | 'done' | 'missed';
+  activity_id: string | null;
+  moved_from: string | null;
+};
+
+export type GoalRow = {
+  id: number;
+  kind: 'race' | 'wake';
+  distance_m: number | null;
+  target_s: number | null;
+  date: string | null;
+  surface: 'street' | 'treadmill' | null;
+  wake_time: string | null;
+  created_at: string;
+};

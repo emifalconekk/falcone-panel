@@ -1,0 +1,44 @@
+import type { ActivityRow, DayRow, GoalRow, GymRow, PlanRow } from './rows';
+
+export async function daysBetween(db: D1Database, from: string, to: string): Promise<DayRow[]> {
+  const { results } = await db.prepare('SELECT * FROM days WHERE date BETWEEN ? AND ? ORDER BY date').bind(from, to).all<DayRow>();
+  return results;
+}
+
+export async function activitiesBetween(db: D1Database, from: string, to: string): Promise<ActivityRow[]> {
+  const { results } = await db
+    .prepare('SELECT * FROM activities WHERE date BETWEEN ? AND ? ORDER BY start_local')
+    .bind(from, to)
+    .all<ActivityRow>();
+  return results;
+}
+
+export async function recentActivities(db: D1Database, limit: number): Promise<ActivityRow[]> {
+  const { results } = await db.prepare('SELECT * FROM activities ORDER BY start_local DESC LIMIT ?').bind(limit).all<ActivityRow>();
+  return results;
+}
+
+export async function gymBetween(db: D1Database, from: string, to: string): Promise<GymRow[]> {
+  const { results } = await db.prepare('SELECT * FROM gym_sessions WHERE date BETWEEN ? AND ? ORDER BY date').bind(from, to).all<GymRow>();
+  return results;
+}
+
+export async function planBetween(db: D1Database, from: string, to: string): Promise<PlanRow[]> {
+  const { results } = await db.prepare('SELECT * FROM plan_sessions WHERE date BETWEEN ? AND ? ORDER BY date').bind(from, to).all<PlanRow>();
+  return results;
+}
+
+export async function allGoals(db: D1Database): Promise<GoalRow[]> {
+  const { results } = await db.prepare('SELECT * FROM goals ORDER BY date IS NULL, date').all<GoalRow>();
+  return results;
+}
+
+export async function lastSyncAt(db: D1Database): Promise<string | null> {
+  const row = await db.prepare("SELECT MAX(at) AS at FROM sync_log WHERE ok = 1 AND source = 'garmin'").first<{ at: string | null }>();
+  return row?.at ?? null;
+}
+
+export async function threadIdFor(db: D1Database, kind: 'workout' | 'week', ref: string): Promise<string | null> {
+  const row = await db.prepare('SELECT id FROM threads WHERE kind = ? AND ref = ?').bind(kind, ref).first<{ id: string }>();
+  return row?.id ?? null;
+}
