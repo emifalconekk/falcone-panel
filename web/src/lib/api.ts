@@ -1,0 +1,54 @@
+import { useCallback, useEffect, useState } from 'react';
+
+export class ApiError extends Error {
+  constructor(public status: number, public body: unknown) {
+    super(`HTTP ${status}`);
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+  });
+  const body = await response.json().catch(() => null);
+  if (response.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event('panel:signed-out'));
+  if (!response.ok) throw new ApiError(response.status, body);
+  return body as T;
+}
+
+const CACHE_PREFIX = 'panel:';
+
+type State<T> = { data: T | null; error: string | null; loading: boolean; stale: boolean };
+
+/** GET with the last good answer kept in localStorage, so the app opens offline. */
+export function useApi<T>(path: string | null): State<T> & { reload: () => void } {
+  const cached = () => {
+    if (!path) return null;
+    const raw = localStorage.getItem(CACHE_PREFIX + path);
+    return raw ? (JSON.parse(raw) as T) : null;
+  };
+  const [state, setState] = useState<State<T>>(() => ({ data: cached(), error: null, loading: true, stale: true }));
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    setState((s) => ({ ...s, data: s.data ?? cached(), loading: true }));
+    api<T>(path)
+      .then((data) => {
+        localStorage.setItem(CACHE_PREFIX + path, JSON.stringify(data));
+        if (alive) setState({ data, error: null, loading: false, stale: false });
+      })
+      .catch((e: unknown) => {
+        if (alive) setState((s) => ({ ...s, loading: false, stale: true, error: e instanceof Error ? e.message : 'Error' }));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, tick]);
+
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { ...state, reload };
+}

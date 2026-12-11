@@ -1,0 +1,51 @@
+const LOCALE = 'es-UY';
+
+export function num(value: number, decimals = 0): string {
+  return value.toLocaleString(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+export function clock(seconds: number): string {
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+export function pace(secPerKm: number): string {
+  return `${clock(secPerKm)}/km`;
+}
+
+export function hoursMinutes(hours: number): string {
+  const total = Math.round(hours * 60);
+  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')}`;
+}
+
+const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+
+export function longDate(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+export function shortDate(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+export function weekdayShort(date: string): string {
+  return ['D', 'L', 'M', 'M', 'J', 'V', 'S'][new Date(`${date}T12:00:00Z`).getUTCDay()]!;
+}
+
+export function monthName(month: number): string {
+  return ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Setiembre', 'Octubre', 'Noviembre', 'Diciembre'][month]!;
+}
+
+export function sinceText(iso: string | null, now = Date.now()): string {
+  if (!iso) return 'sin sincronizar';
+  const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} días`;
+}
