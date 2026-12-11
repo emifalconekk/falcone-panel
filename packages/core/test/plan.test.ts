@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { mondayOf, sessionsFromWeeks, stepsFor, watchName, type WeekPlan } from '../src/plan';
+
+const EASY = [120, 140] as const;
+const RULES = { streetTrotMinutes: 10, easyHr: EASY, treadmillWalk: 'caminata' };
+
+// Invented plan.
+const WEEKS: WeekPlan[] = [
+  {
+    monday: '2030-03-04',
+    sessions: [
+      { day: 'wed', kind: 'quality', title: 'Series 4×2\'', main: [{ kind: 'repeat', times: 4, steps: [{ kind: 'run', minutes: 2, pace: ['4:00', '4:10'], hr: [170, 180] }, { kind: 'recover', minutes: 1 }] }] },
+      { day: 'sat', kind: 'long', title: 'Larga 9 km', main: [{ kind: 'run', km: 9, hr: EASY }] },
+      { day: 'sun', kind: 'easy', title: 'Suave 30\'', main: [{ kind: 'run', minutes: 30, hr: EASY }] },
+    ],
+  },
+];
+
+describe('sessionsFromWeeks', () => {
+  it('dates each session from its week Monday', () => {
+    expect(sessionsFromWeeks(WEEKS).map((s) => s.date)).toEqual(['2030-03-06', '2030-03-09', '2030-03-10']);
+  });
+});
+
+describe('stepsFor', () => {
+  const [quality, , easy] = sessionsFromWeeks(WEEKS);
+
+  it('street: trot warm-up, no walking, paces kept', () => {
+    const steps = stepsFor(quality!, 'street', RULES);
+    expect(steps[0]).toMatchObject({ kind: 'run', minutes: 10, hr: EASY });
+    expect(JSON.stringify(steps)).toContain('4:00');
+    expect(JSON.stringify(steps)).not.toContain('caminata');
+  });
+
+  it('treadmill: 5 min walk before and after, intervals by HR without pace', () => {
+    const steps = stepsFor(quality!, 'treadmill', RULES);
+    expect(steps[0]).toMatchObject({ kind: 'recover', minutes: 5 });
+    expect(steps.at(-1)).toMatchObject({ kind: 'recover', minutes: 5 });
+    expect(JSON.stringify(steps)).not.toContain('4:00');
+  });
+
+  it('easy runs get no extra warm-up on the street', () => {
+    expect(stepsFor(easy!, 'street', RULES)).toEqual(easy!.main);
+  });
+});
+
+describe('watchName and mondayOf', () => {
+  it('follows "Lugar Sesión - Día"', () => {
+    expect(watchName(sessionsFromWeeks(WEEKS)[0]!, 'street')).toBe("Calle Series 4×2' - Miercoles");
+  });
+  it('finds the Monday of any day, Sunday included', () => {
+    expect(mondayOf('2030-03-10')).toBe('2030-03-04');
+    expect(mondayOf('2030-03-04')).toBe('2030-03-04');
+  });
+});

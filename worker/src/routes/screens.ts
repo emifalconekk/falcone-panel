@@ -1,0 +1,29 @@
+import { Hono } from 'hono';
+import { addDays } from '@panel/core';
+import { isDate, localDate } from '../dates';
+import type { AppEnv } from '../env';
+import { recentActivities, threadIdFor } from '../db/queries';
+import { buildCalendar } from '../views/calendar';
+import { buildProgress } from '../views/progress';
+import { activityView } from '../views/shared';
+import { buildSleep } from '../views/sleep';
+import { buildToday } from '../views/today';
+
+const MAX_CALENDAR_DAYS = 62;
+
+export const screens = new Hono<AppEnv>()
+  .get('/today', async (c) => c.json(await buildToday(c.env.DB, c.req.query('date') ?? localDate(c.env.TIMEZONE))))
+  .get('/sleep', async (c) => c.json(await buildSleep(c.env.DB, localDate(c.env.TIMEZONE))))
+  .get('/progress', async (c) => c.json(await buildProgress(c.env.DB, localDate(c.env.TIMEZONE))))
+  .get('/calendar', async (c) => {
+    const { from, to } = c.req.query();
+    if (!isDate(from) || !isDate(to) || to < from || addDays(from, MAX_CALENDAR_DAYS) < to) {
+      return c.json({ error: 'invalid_range' }, 400);
+    }
+    return c.json(await buildCalendar(c.env.DB, from, to));
+  })
+  .get('/activities', async (c) => {
+    const rows = await recentActivities(c.env.DB, 100);
+    const views = await Promise.all(rows.map(async (r) => activityView(r, await threadIdFor(c.env.DB, 'workout', r.id))));
+    return c.json(views);
+  });

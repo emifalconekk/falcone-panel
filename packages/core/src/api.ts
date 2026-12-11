@@ -1,0 +1,111 @@
+// Response shapes shared by the Worker and the web app.
+import type { RunStep, SessionKind, Surface } from './plan';
+
+export type SessionView = {
+  id: string;
+  date: string;
+  kind: SessionKind;
+  title: string;
+  status: 'planned' | 'done' | 'missed';
+  activityId: string | null;
+  street: RunStep[];
+  treadmill: RunStep[];
+};
+
+export type GoalView = {
+  id: number;
+  kind: 'race' | 'wake';
+  label: string;
+  date: string | null;
+  distanceM: number | null;
+  targetSec: number | null;
+  surface: Surface | null;
+  wakeTime: string | null;
+  vdotNeeded: number | null;
+  vdotNow: number | null;
+  progress: number | null;
+};
+
+export type TodayView = {
+  date: string;
+  isSunday: boolean;
+  sync: { lastAt: string | null; hasToday: boolean };
+  widgets: {
+    sleepScore: number | null;
+    sleepHours: number | null;
+    bodyBattery: number | null;
+    restingHr: number | null;
+    restingHrBaseline: number | null;
+    hrv: number | null;
+    hrvWeekly: number | null;
+    hrvRange: [number, number] | null;
+    vdot: number | null;
+    loadRatio: number | null;
+  };
+  run: SessionView | null;
+  gym: { name: string; done: boolean } | null;
+  bestHour: { time: string; tempC: number } | null;
+  calories: { burned: number | null; goal: number | null; suggestWalk: boolean };
+  goals: GoalView[];
+  weeklySummary: { weekStart: string; threadId: string | null } | null;
+};
+
+export type NightView = {
+  date: string;
+  score: number | null;
+  hours: number | null;
+  stages: { deep: number; light: number; rem: number; awake: number } | null;
+  start: string | null;
+  end: string | null;
+  hrv: number | null;
+  restingHr: number | null;
+};
+
+export type SleepView = {
+  lastNight: NightView | null;
+  week: NightView[];
+  averages: { score: number | null; hours: number | null; hrv: number | null; bedtime: string | null; wake: string | null };
+  schedule: { wake: string; bedtime: string; phoneDown: string; reachedGoal: boolean };
+  streaks: { wake: number; score: number };
+  hrvByScore: { good: number | null; poor: number | null };
+};
+
+export type ActivityView = {
+  id: string;
+  date: string;
+  sport: 'run' | 'walk' | 'strength' | 'other';
+  surface: Surface | null;
+  name: string;
+  distanceKm: number | null;
+  durationMin: number | null;
+  paceSecPerKm: number | null;
+  avgHr: number | null;
+  load: number | null;
+  threadId: string | null;
+};
+
+export type GymSessionView = { id: string; date: string; name: string; sets: number };
+
+export type ProgressView = {
+  running: {
+    vdot: number | null;
+    vdotSeries: { date: string; vdot: number }[];
+    load: { date: string; acute: number; chronic: number; ratio: number | null }[];
+    predictions: { label: string; seconds: number }[];
+    paces: { label: string; street: string; treadmill: string; hr: string }[];
+    paceAt145: { month: string; secPerKm: number }[];
+    kmPerWeek: { weekStart: string; km: number }[];
+    longRunCapKm: number | null;
+  };
+  gym: { streak: number; perWeek: { weekStart: string; sessions: number }[]; recent: GymSessionView[] };
+  goals: GoalView[];
+};
+
+export type CalendarDay = {
+  date: string;
+  run: SessionView | null;
+  gym: string | null;
+  done: { runs: ActivityView[]; gym: boolean };
+};
+
+export type MemoryItem = { id: number; category: string; text: string; source: 'ai' | 'emilio'; updatedAt: string };

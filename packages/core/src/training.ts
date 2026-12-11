@@ -1,8 +1,8 @@
-// Zones and paces from the coach rules: Z2 130-152, threshold 172-184, max ~202.
-const ZONE_FLOORS = [130, 153, 172, 185] as const;
+/** Lower bound (bpm) of zones 2 to 5; the athlete's values live in the database. */
+export type ZoneFloors = readonly [number, number, number, number];
 
-export function zoneOf(heartRate: number): 1 | 2 | 3 | 4 | 5 {
-  const above = ZONE_FLOORS.filter((floor) => heartRate >= floor).length;
+export function zoneOf(heartRate: number, floors: ZoneFloors): 1 | 2 | 3 | 4 | 5 {
+  const above = floors.filter((floor) => heartRate >= floor).length;
   return (above + 1) as 1 | 2 | 3 | 4 | 5;
 }
 
@@ -43,12 +43,10 @@ export function kmhFromPace(secPerKm: number): number {
 
 export type EasyRun = { paceSecPerKm: number; avgHr: number };
 
-const EASY_BAND = { min: 130, max: 160 } as const;
-
 /** Pace each easy run would have at the target HR (speed scales with HR), median of all. */
-export function paceAtHeartRate(runs: EasyRun[], targetHr: number): number | null {
+export function paceAtHeartRate(runs: EasyRun[], targetHr: number, easyBand: readonly [number, number]): number | null {
   const paces = runs
-    .filter((run) => run.avgHr >= EASY_BAND.min && run.avgHr <= EASY_BAND.max)
+    .filter((run) => run.avgHr >= easyBand[0] && run.avgHr <= easyBand[1])
     .map((run) => run.paceSecPerKm * (run.avgHr / targetHr))
     .sort((a, b) => a - b);
   if (paces.length === 0) return null;

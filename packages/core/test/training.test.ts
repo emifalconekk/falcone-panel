@@ -5,13 +5,14 @@ import { longRunCapKm } from '../src/long-run';
 import { loadSeries } from '../src/load';
 
 describe('zoneOf', () => {
-  it('uses the coach zones (Z2 130-152, threshold 172-184)', () => {
-    expect(zoneOf(129)).toBe(1);
-    expect(zoneOf(130)).toBe(2);
-    expect(zoneOf(152)).toBe(2);
-    expect(zoneOf(160)).toBe(3);
-    expect(zoneOf(172)).toBe(4);
-    expect(zoneOf(185)).toBe(5);
+  const floors = [120, 140, 160, 175] as const;
+  it('places a heart rate in the zone whose floor it reaches', () => {
+    expect(zoneOf(119, floors)).toBe(1);
+    expect(zoneOf(120, floors)).toBe(2);
+    expect(zoneOf(139, floors)).toBe(2);
+    expect(zoneOf(150, floors)).toBe(3);
+    expect(zoneOf(160, floors)).toBe(4);
+    expect(zoneOf(180, floors)).toBe(5);
   });
 });
 
@@ -36,13 +37,13 @@ describe('paceAtHeartRate', () => {
       { paceSecPerKm: 380, avgHr: 152 },
       { paceSecPerKm: 420, avgHr: 138 },
     ];
-    const pace = paceAtHeartRate(runs, 145)!;
+    const pace = paceAtHeartRate(runs, 145, [130, 160])!;
     expect(pace).toBeGreaterThan(390);
     expect(pace).toBeLessThan(405);
   });
 
   it('ignores runs outside the easy band and returns null without data', () => {
-    expect(paceAtHeartRate([{ paceSecPerKm: 280, avgHr: 180 }], 145)).toBeNull();
+    expect(paceAtHeartRate([{ paceSecPerKm: 280, avgHr: 180 }], 145, [130, 160])).toBeNull();
   });
 });
 

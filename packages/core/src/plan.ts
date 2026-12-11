@@ -1,0 +1,58 @@
+// A running plan as data (weeks of sessions), and how each session is rendered for the street
+// (min/km, trot warm-up, no walking) or the treadmill (walk warm-up and cool-down, intervals by HR).
+// The real plan lives in the database, never in this public repo.
+export type Range = readonly [number, number];
+export type RunStep =
+  | { kind: 'run' | 'recover'; minutes?: number; km?: number; hr?: Range; pace?: readonly [string, string]; note?: string }
+  | { kind: 'repeat'; times: number; steps: RunStep[] };
+export type SessionKind = 'quality' | 'long' | 'easy' | 'test';
+export type Surface = 'street' | 'treadmill';
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type WeekPlan = { monday: string; sessions: { day: Weekday; kind: SessionKind; title: string; main: RunStep[] }[] };
+export type PlannedSession = { date: string; kind: SessionKind; title: string; main: RunStep[] };
+
+const DAY_OFFSET: Record<Weekday, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function sessionsFromWeeks(weeks: WeekPlan[]): PlannedSession[] {
+  return weeks.flatMap((week) =>
+    week.sessions.map((s) => ({ date: addDays(week.monday, DAY_OFFSET[s.day]), kind: s.kind, title: s.title, main: s.main })),
+  );
+}
+
+export type WarmupRules = { streetTrotMinutes: number; easyHr: Range; treadmillWalk: string };
+
+/** Full step list for a surface: warm-up rules from the coach, treadmill intervals by HR only. */
+export function stepsFor(session: PlannedSession, surface: Surface, rules: WarmupRules): RunStep[] {
+  const needsWarmup = session.kind === 'quality' || session.kind === 'test';
+  if (surface === 'street') {
+    const trot: RunStep = { kind: 'run', minutes: rules.streetTrotMinutes, hr: rules.easyHr, note: 'trote suave de calentamiento' };
+    return needsWarmup ? [trot, ...session.main] : session.main;
+  }
+  const walk: RunStep = { kind: 'recover', minutes: 5, note: rules.treadmillWalk };
+  const byHr = (steps: RunStep[]): RunStep[] =>
+    steps.map((s) => (s.kind === 'repeat' ? { ...s, steps: byHr(s.steps) } : { ...s, pace: undefined }));
+  return [walk, ...byHr(session.main), walk];
+}
+
+const WEEKDAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
+
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T12:00:00Z`).getUTCDay();
+}
+
+/** Watch workout name: "Lugar Sesión - Día". */
+export function watchName(session: PlannedSession, surface: Surface): string {
+  const place = surface === 'street' ? 'Calle' : 'Cinta';
+  return `${place} ${session.title} - ${WEEKDAY_NAMES[weekdayOf(session.date)]}`;
+}
+
+/** Monday of the week that contains the date. */
+export function mondayOf(date: string): string {
+  return addDays(date, -((weekdayOf(date) + 6) % 7));
+}
