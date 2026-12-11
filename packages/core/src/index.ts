@@ -11,3 +11,4 @@ export { calibrationFactor, effectiveVdot, vdotShape, type RunForVdot, type Vdot
 export { addDays, mondayOf, sessionsFromWeeks, stepsFor, watchName, weekdayOf, type PlannedSession, type RunStep, type SessionKind, type Surface, type WarmupRules, type WeekPlan, type Weekday } from './plan';
 export type * from './api';
 export { checkMove, type MoveCheck, type WeekRun } from './move';
+export * from './watch';

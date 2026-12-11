@@ -1,4 +1,7 @@
+import { analyzeRun, weeklySummary } from '../coach/automatic';
+import { coachClient } from '../coach/client';
 import { localDate } from '../dates';
+import { dailyBackup } from './backup';
 import type { Env } from '../env';
 import { syncGarmin, type GarminSyncResult } from './garmin';
 import { mcpCaller } from './mcp-client';
@@ -9,6 +12,8 @@ import { syncWeather } from './weather';
 export type SyncReport = { garmin: GarminSyncResult | string; openGym: number | string; weather: number | string };
 
 const GARMIN_DAYS = 3;
+// First sync fills more history; 10 days keeps one run under the Workers subrequest limit.
+const GARMIN_FIRST_DAYS = 10;
 
 async function logged<T>(db: D1Database, source: string, task: () => Promise<T>): Promise<T | string> {
   try {
@@ -27,9 +32,10 @@ const notConfigured = (what: string) => Promise.reject(new Error(`${what} not co
 /** One sync of every source; each failure is logged and does not stop the others. */
 export async function syncAll(env: Env, fetcher: typeof fetch = fetch): Promise<SyncReport> {
   const today = localDate(env.TIMEZONE);
+  const hasDays = await env.DB.prepare('SELECT 1 FROM days LIMIT 1').first();
   const [garmin, openGym, weather] = await Promise.all([
     logged(env.DB, 'garmin', () =>
-      env.GARMIN_URL && env.GARMIN_KEY ? syncGarmin(env.DB, mcpCaller(env.GARMIN_URL, env.GARMIN_KEY, fetcher), today, GARMIN_DAYS) : notConfigured('Garmin'),
+      env.GARMIN_URL && env.GARMIN_KEY ? syncGarmin(env.DB, mcpCaller(env.GARMIN_URL, env.GARMIN_KEY, fetcher), today, hasDays ? GARMIN_DAYS : GARMIN_FIRST_DAYS) : notConfigured('Garmin'),
     ),
     logged(env.DB, 'opengym', () =>
       env.OPENGYM_URL && env.OPENGYM_TOKEN ? syncOpenGym(env.DB, env.OPENGYM_URL, env.OPENGYM_TOKEN, fetcher) : notConfigured('openGym'),
@@ -37,5 +43,23 @@ export async function syncAll(env: Env, fetcher: typeof fetch = fetch): Promise<
     logged(env.DB, 'weather', () => syncWeather(env.DB, fetcher)),
   ]);
   await reconcilePlan(env.DB, today);
+  await coachOnItsOwn(env, today, typeof garmin === 'string' ? [] : garmin.newRunIds);
+  await logged(env.DB, 'backup', () => dailyBackup(env.DB, env.BACKUPS, today));
   return { garmin, openGym, weather };
+}
+
+const SUMMARY_HOUR = 20;
+
+function localHour(timezone: string): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+}
+
+/** New runs get their analysis; Sunday evening gets the week's summary. Failures only get logged. */
+async function coachOnItsOwn(env: Env, today: string, newRunIds: string[]): Promise<void> {
+  const client = coachClient(env);
+  if (!client) return;
+  for (const id of newRunIds) await logged(env.DB, 'coach', () => analyzeRun(env.DB, client, id, today));
+  if (new Date(`${today}T12:00:00Z`).getUTCDay() === 0 && localHour(env.TIMEZONE) >= SUMMARY_HOUR) {
+    await logged(env.DB, 'coach', () => weeklySummary(env.DB, client, today));
+  }
 }

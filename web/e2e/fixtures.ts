@@ -31,6 +31,7 @@ type Handler = (route: Route, body: unknown) => unknown;
 export async function mockApi(page: Page, overrides: Record<string, Handler> = {}) {
   const threads: { id: string; title: string; messages: { id: number; role: string; text: string; at: string }[] }[] = [];
   const defaults: Record<string, Handler> = {
+    'GET /auth/me': () => ({ signedIn: true }),
     'GET /today': () => today,
     'GET /calendar': () => calendar,
     'GET /goals': () => goals,

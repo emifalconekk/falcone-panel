@@ -64,3 +64,22 @@ test('a goal needs a valid time before it is sent', async ({ page }) => {
   await expect(page.getByRole('alert')).toBeVisible();
   expect(posted).toBe(false);
 });
+
+test('a signed-out device asks for the code and then opens Today', async ({ page }) => {
+  let signedIn = false;
+  await mockApi(page, {
+    'GET /auth/me': () => ({ signedIn }),
+    'POST /auth/login': (route, body) => {
+      if ((body as { code: string }).code !== 'codigo-inventado') return route.fulfill({ status: 401, json: { error: 'wrong_code' } });
+      signedIn = true;
+      return { ok: true };
+    },
+  });
+  await page.goto('/');
+  await page.getByLabel('Código').fill('otro');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Código incorrecto.');
+  await page.getByLabel('Código').fill('codigo-inventado');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hoy');
+});

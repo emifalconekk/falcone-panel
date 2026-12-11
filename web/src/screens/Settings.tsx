@@ -6,7 +6,6 @@ import { num, shortDate } from '../lib/format';
 import { Icon } from '../ui/Icon';
 import { Screen } from '../ui/Screen';
 import { useToast } from '../ui/Toast';
-import { NotificationsCard } from '../ui/NotificationsCard';
 
 type SettingsData = { caloriePhase: 'maintain' | 'cut' | 'bulk'; aiUsdThisMonth: number; aiConfigured: boolean };
 const PHASES = [
@@ -83,7 +82,6 @@ export function Settings() {
       </div>
       {data && <CaloriePhase value={data.caloriePhase} onChange={reload} />}
       <Memory />
-      <NotificationsCard />
       {data && (
         <div className="card">
           <div className="kicker"><Icon name="spark" small />IA</div>
