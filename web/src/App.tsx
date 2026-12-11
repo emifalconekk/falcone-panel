@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Route, Routes } from 'react-router';
+import { api } from './lib/api';
+import { SignIn } from './screens/SignIn';
 import { Activities } from './screens/Activities';
 import { Calendar } from './screens/Calendar';
 import { Chats } from './screens/Chats';
@@ -11,7 +14,29 @@ import { Today } from './screens/Today';
 import { TabBar } from './ui/TabBar';
 import { ToastProvider } from './ui/Toast';
 
+function useSignedIn(): [boolean | null, () => void] {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    // Offline: assume signed in, so the cached screens still open.
+    api<{ signedIn: boolean }>('/auth/me').then((r) => setSignedIn(r.signedIn), () => setSignedIn(true));
+    const out = () => setSignedIn(false);
+    window.addEventListener('panel:signed-out', out);
+    return () => window.removeEventListener('panel:signed-out', out);
+  }, []);
+  return [signedIn, () => setSignedIn(true)];
+}
+
 export function App() {
+  const [signedIn, markSignedIn] = useSignedIn();
+  if (signedIn === null) return null;
+  if (!signedIn) {
+    return (
+      <>
+        <div className="glow" aria-hidden="true"><i /><i /><i /></div>
+        <main><SignIn onSignedIn={markSignedIn} /></main>
+      </>
+    );
+  }
   return (
     <ToastProvider>
       <div className="glow" aria-hidden="true"><i /><i /><i /></div>
