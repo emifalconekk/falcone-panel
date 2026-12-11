@@ -9,10 +9,16 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "vars": { "APP_VERSION": "dev", "TIMEZONE": "America/Montevideo" },
+  "vars": {
+    "APP_VERSION": "dev",
+    "TIMEZONE": "America/Montevideo",
+    "GARMIN_URL": "https://garmin.emifalconek.win/mcp",
+    "OPENGYM_URL": "https://gym.emifalconek.win"
+  },
   "d1_databases": [
     { "binding": "DB", "database_name": "falcone-panel", "database_id": "f1b50bbd-4160-4342-82c4-0d2f21bf74a2", "migrations_dir": "migrations" }
   ],
   "kv_namespaces": [{ "binding": "BACKUPS", "id": "f593a990809b4c5c8b3614194a8c2f37" }],
+  "triggers": { "crons": ["*/30 * * * *"] },
   "observability": { "enabled": true }
 }
