@@ -1,0 +1,64 @@
+// One user. Sign in once per device with a long setup code; the device then keeps an
+// HttpOnly session cookie. Only the session token's hash is stored.
+import type { Context, MiddlewareHandler } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { matchedRoutes } from 'hono/route';
+import type { AppEnv } from './env';
+
+export const SESSION_COOKIE = 'panel_session';
+const SESSION_DAYS = 400;
+const PUBLIC_PATHS = new Set(['/api/health', '/api/auth/login', '/api/auth/me', '/api/weight']);
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Compares hashes so the time taken does not depend on how much of the code matched. */
+export async function sameSecret(given: string, expected: string): Promise<boolean> {
+  const [a, b] = await Promise.all([sha256(given), sha256(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function createSession(db: D1Database): Promise<string> {
+  const token = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString();
+  await db.prepare('INSERT INTO sessions (token_hash, expires_at) VALUES (?, ?)').bind(await sha256(token), expires).run();
+  return token;
+}
+
+async function validSession(c: Context<AppEnv>): Promise<boolean> {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!token) return false;
+  const row = await c.env.DB.prepare('SELECT expires_at FROM sessions WHERE token_hash = ?').bind(await sha256(token)).first<{ expires_at: string }>();
+  return row !== null && row.expires_at > new Date().toISOString();
+}
+
+export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
+  // Unknown paths fall through to the JSON 404: only real handlers (not 'ALL' middleware) need a session.
+  const hasHandler = matchedRoutes(c).some((r) => r.method !== 'ALL');
+  if (!hasHandler || PUBLIC_PATHS.has(c.req.path) || (await validSession(c))) return next();
+  return c.json({ error: 'signed_out' }, 401);
+};
+
+export async function login(c: Context<AppEnv>) {
+  const { code } = await c.req.json<{ code?: unknown }>().catch(() => ({ code: undefined }));
+  const expected = c.env.SETUP_CODE;
+  if (!expected || typeof code !== 'string' || !(await sameSecret(code.trim(), expected))) return c.json({ error: 'wrong_code' }, 401);
+  const token = await createSession(c.env.DB);
+  setCookie(c, SESSION_COOKIE, token, { httpOnly: true, secure: true, sameSite: 'Strict', path: '/', maxAge: SESSION_DAYS * 86_400 });
+  return c.json({ ok: true });
+}
+
+export async function me(c: Context<AppEnv>) {
+  return c.json({ signedIn: await validSession(c) });
+}
+
+export async function logout(c: Context<AppEnv>) {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+}

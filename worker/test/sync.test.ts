@@ -107,3 +107,35 @@ describe('syncOpenGym and syncWeather', () => {
     ]);
   });
 });
+
+describe('sendToWatch', () => {
+  it('creates the workout with the street steps and schedules it on the session day', async () => {
+    const { sendToWatch } = await import('../src/sync/watch');
+    const { readProfile } = await import('../src/db/profile');
+    const calls: [string, Record<string, unknown> | undefined][] = [];
+    const garmin: ToolCaller = async <T,>(name: string, args?: Record<string, unknown>) => {
+      calls.push([name, args]);
+      return (name === 'create_workout' ? { workoutId: 77 } : {}) as T;
+    };
+    const row = { id: 'q', date: '2030-03-06', kind: 'quality' as const, title: '5 x 3', detail: JSON.stringify([{ kind: 'run', minutes: 20, pace: ['5:00', '5:10'] }]), status: 'planned' as const, activity_id: null, moved_from: null };
+    expect(await sendToWatch(garmin, row, await readProfile(ctx.db), 'street')).toBe(77);
+    expect(calls[0]![1]).toMatchObject({ name: 'Calle 5 x 3 - Miercoles', sport: 'running' });
+    expect((calls[0]![1]!.steps as unknown[]).length).toBe(2);
+    expect(calls[1]).toEqual(['schedule_workout', { workoutId: 77, date: '2030-03-06' }]);
+  });
+});
+
+describe('dailyBackup', () => {
+  it('stores one copy per day with every table', async () => {
+    const { dailyBackup } = await import('../src/sync/backup');
+    const store = new Map<string, string>();
+    const kv = {
+      get: async (k: string) => (store.has(k) ? new ReadableStream() : null),
+      put: async (k: string, v: string) => { store.set(k, v); },
+    } as unknown as KVNamespace;
+    expect(await dailyBackup(ctx.db, kv, '2030-03-07')).toBe(true);
+    expect(await dailyBackup(ctx.db, kv, '2030-03-07')).toBe(false);
+    const saved = JSON.parse(store.get('backup:2030-03-07')!) as { tables: Record<string, unknown[]> };
+    expect(saved.tables.activities!.length).toBeGreaterThan(0);
+  });
+});

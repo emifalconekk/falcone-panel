@@ -1,19 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import app from '../src/index';
+import { createSession } from '../src/auth';
 import { freshDb } from './helpers/db';
 import { day, run, seedActivities, seedDays, seedPlan, seedProfile } from './helpers/seed';
 
 let ctx: Awaited<ReturnType<typeof freshDb>>;
 let env: Record<string, unknown>;
+let cookie = '';
 
 const call = (path: string, init: RequestInit = {}) =>
-  app.request(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } }, env);
+  app.request(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', Cookie: cookie, ...(init.headers ?? {}) } }, env);
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
 
 beforeAll(async () => {
   ctx = await freshDb();
   env = { DB: ctx.db, APP_VERSION: 'dev', TIMEZONE: 'America/Montevideo', WEIGHT_TOKEN: 'w-test' };
   await seedProfile(ctx.db);
+  cookie = `panel_session=${await createSession(ctx.db)}`;
 });
 afterAll(async () => { await ctx.dispose(); });
 
