@@ -1,9 +1,80 @@
+import type { SleepView } from '@panel/core';
+import { useApi } from '../lib/api';
+import { hoursMinutes, num, weekdayShort } from '../lib/format';
+import { Bars, Ring, StageBar } from '../ui/charts';
+import { Icon } from '../ui/Icon';
 import { Empty, Screen } from '../ui/Screen';
 
+const SCORE_COLOR = (s: number) => (s >= 80 ? '#30d158' : s >= 60 ? '#ffb340' : '#ff453a');
+
 export function Sleep() {
+  const { data, error } = useApi<SleepView>('/sleep');
+  if (!data) return <Screen title="Sueño"><Empty>{error ? 'Sin conexión y sin datos guardados.' : 'Cargando…'}</Empty></Screen>;
+  const n = data.lastNight;
   return (
     <Screen title="Sueño">
-      <Empty>Todavía no hay noches sincronizadas.</Empty>
+      {n ? (
+        <div className="card">
+          <div className="kicker"><Icon name="moon" small />Anoche</div>
+          <div className="row" style={{ gap: 16 }}>
+            {n.score !== null && <Ring value={n.score} max={100} color={SCORE_COLOR(n.score)} size={84} label={String(n.score)} />}
+            <div>
+              {n.hours !== null && <div className="big num" style={{ fontSize: 30 }}>{hoursMinutes(n.hours)}</div>}
+              {n.start && n.end && <div className="mut">{n.start} → {n.end}</div>}
+            </div>
+          </div>
+          {n.stages && (
+            <>
+              <StageBar {...n.stages} />
+              <div className="leg">
+                <span><i style={{ background: 'var(--deep)' }} />Profundo {hoursMinutes(n.stages.deep)}</span>
+                <span><i style={{ background: 'var(--light)' }} />Ligero {hoursMinutes(n.stages.light)}</span>
+                <span><i style={{ background: 'var(--rem)' }} />REM {hoursMinutes(n.stages.rem)}</span>
+              </div>
+            </>
+          )}
+          <div className="divider" />
+          <div className="kv"><span>HRV</span><b className="num">{n.hrv ?? '—'} ms</b></div>
+          <div className="kv"><span>FC en reposo</span><b className="num">{n.restingHr ?? '—'} lpm</b></div>
+        </div>
+      ) : <div className="card mut">Todavía no llegó la noche de hoy.</div>}
+
+      <div className="card focus">
+        <div className="kicker"><Icon name="target" small />Plan de horario</div>
+        <div className="stat3">
+          <div><div className="sv num">{data.schedule.phoneDown}</div><div className="sl">Soltar el celu</div></div>
+          <div><div className="sv num">{data.schedule.bedtime}</div><div className="sl">Acostarte</div></div>
+          <div><div className="sv num">{data.schedule.wake}</div><div className="sl">Despertador</div></div>
+        </div>
+        <div className="mut" style={{ marginTop: 10 }}>
+          {data.schedule.reachedGoal ? 'Llegaste al horario meta: ahora es sostenerlo.' : 'Se adelanta 20 minutos cada 3 días hasta las 23:30.'}
+        </div>
+      </div>
+
+      {data.week.length > 0 && (
+        <div className="card">
+          <div className="kicker"><Icon name="chart" small />Últimos 7 días</div>
+          <Bars values={data.week.map((w) => w.score ?? 0)} labels={data.week.map((w) => weekdayShort(w.date))} color="#b26bff" />
+          <div className="stat3" style={{ marginTop: 10 }}>
+            <div><div className="sv num">{data.averages.score === null ? '—' : Math.round(data.averages.score)}</div><div className="sl">Puntaje</div></div>
+            <div><div className="sv num">{data.averages.hours === null ? '—' : hoursMinutes(data.averages.hours)}</div><div className="sl">Horas</div></div>
+            <div><div className="sv num">{data.averages.bedtime ?? '—'}</div><div className="sl">Te dormiste</div></div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid2" style={{ marginBottom: 16 }}>
+        <div className="card tile"><div className="lab"><Icon name="sun" small />Racha 08:00</div><div className="val num">{data.streaks.wake}<small>días</small></div></div>
+        <div className="card tile"><div className="lab"><Icon name="moon" small />Racha ≥ 80</div><div className="val num">{data.streaks.score}<small>noches</small></div></div>
+      </div>
+
+      {data.hrvByScore.good !== null && data.hrvByScore.poor !== null && (
+        <div className="card">
+          <div className="kicker"><Icon name="pulse" small />Sueño y HRV · 4 semanas</div>
+          <div className="kv"><span>Noches de 80 o más</span><b className="num">{num(data.hrvByScore.good)} ms</b></div>
+          <div className="kv"><span>Noches de menos de 80</span><b className="num">{num(data.hrvByScore.poor)} ms</b></div>
+        </div>
+      )}
     </Screen>
   );
 }
