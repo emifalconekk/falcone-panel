@@ -12,6 +12,8 @@ import { syncWeather } from './weather';
 export type SyncReport = { garmin: GarminSyncResult | string; openGym: number | string; weather: number | string };
 
 const GARMIN_DAYS = 3;
+// First sync fills more history; 10 days keeps one run under the Workers subrequest limit.
+const GARMIN_FIRST_DAYS = 10;
 
 async function logged<T>(db: D1Database, source: string, task: () => Promise<T>): Promise<T | string> {
   try {
@@ -30,9 +32,10 @@ const notConfigured = (what: string) => Promise.reject(new Error(`${what} not co
 /** One sync of every source; each failure is logged and does not stop the others. */
 export async function syncAll(env: Env, fetcher: typeof fetch = fetch): Promise<SyncReport> {
   const today = localDate(env.TIMEZONE);
+  const hasDays = await env.DB.prepare('SELECT 1 FROM days LIMIT 1').first();
   const [garmin, openGym, weather] = await Promise.all([
     logged(env.DB, 'garmin', () =>
-      env.GARMIN_URL && env.GARMIN_KEY ? syncGarmin(env.DB, mcpCaller(env.GARMIN_URL, env.GARMIN_KEY, fetcher), today, GARMIN_DAYS) : notConfigured('Garmin'),
+      env.GARMIN_URL && env.GARMIN_KEY ? syncGarmin(env.DB, mcpCaller(env.GARMIN_URL, env.GARMIN_KEY, fetcher), today, hasDays ? GARMIN_DAYS : GARMIN_FIRST_DAYS) : notConfigured('Garmin'),
     ),
     logged(env.DB, 'opengym', () =>
       env.OPENGYM_URL && env.OPENGYM_TOKEN ? syncOpenGym(env.DB, env.OPENGYM_URL, env.OPENGYM_TOKEN, fetcher) : notConfigured('openGym'),
